@@ -341,6 +341,36 @@
     // swipe/wheel over the work page is turned into vertical scroll: right
     // moves the row on (scrolls down), left moves it back. preventDefault
     // also stops the browser's swipe-to-go-back gesture here.
+    // While the tiles are moving (steps 13-16) a sideways gesture is scaled
+    // so the row travels as far as the fingers do; the tiles take several
+    // screens of scroll to cross, so a 1:1 scroll made the row crawl.
+    // Outside those steps it scrolls 1:1. `seq` is read at call time.
+    var tilesRange = function () {
+      var st = seq.scrollTrigger;
+      var step = (st.end - st.start) / STEPS;
+      var t0 = st.start + step * (SLIDE_STEP + 2 + WORK_HOLD);
+      return [t0, t0 + step * TILES_STEPS];
+    };
+    // Page scroll per pixel of row movement during steps 13-16.
+    var scrollPerPx = function () {
+      var r = tilesRange();
+      var last = workCards.lastElementChild;
+      var travel = last.offsetLeft + last.offsetWidth - workCards.clientWidth;
+      return travel > 0 ? (r[1] - r[0]) / travel : 1;
+    };
+    // Scroll position after moving the row sideways by dx pixels from y
+    // (positive dx moves the row on).
+    var sidewaysTo = function (y, dx) {
+      var r = tilesRange(), k = scrollPerPx(), d;
+      if (dx > 0) {
+        if (y < r[0]) { d = Math.min(dx, r[0] - y); y += d; dx -= d; }
+        if (dx > 0 && y < r[1]) { d = Math.min(dx * k, r[1] - y); y += d; dx -= d / k; }
+      } else if (dx < 0) {
+        if (y > r[1]) { d = Math.max(dx, r[1] - y); y += d; dx -= d; }
+        if (dx < 0 && y > r[0]) { d = Math.max(dx * k, r[0] - y); y += d; dx -= d / k; }
+      }
+      return y + dx;
+    };
     var workEl = document.querySelector(".work");
     if (workEl) {
       workEl.addEventListener("wheel", function (e) {
@@ -355,9 +385,14 @@
           // Keep this wheel event from Lenis (it would add its own vertical
           // delta) and let Lenis glide the sideways amount instead.
           e.stopPropagation();
-          window.lenis.scrollTo(window.lenis.targetScroll + dx * unit);
+          // programmatic: false makes Lenis treat this like its own wheel
+          // input and move targetScroll, so successive events add up. (With
+          // the default, targetScroll stays at the current animated position
+          // and each event only nudged the glide, so a long swipe barely
+          // moved the row.)
+          window.lenis.scrollTo(sidewaysTo(window.lenis.targetScroll, dx * unit), { programmatic: false });
         } else {
-          window.scrollBy(0, dx * unit);
+          window.scrollTo(0, sidewaysTo(window.scrollY, dx * unit));
         }
       }, { passive: false });
     }
@@ -641,25 +676,17 @@
     // Touch: the same idea as the sideways wheel above, for phones and tablets.
     // A mostly-horizontal swipe over the work page scrolls the page so the
     // tiles row follows the finger 1:1 (swipe left moves it on), then coasts
-    // a little on release. Vertical swipes are left to the browser.
+    // on release. Vertical swipes are left to the browser.
     // .work has touch-action: pan-y (styles.css), so the browser never starts
     // its own pan on a sideways swipe and these touchmoves stay cancelable.
     if (workEl) {
-      // Page scroll per pixel of row movement during steps 13-16.
-      var scrollPerPx = function () {
-        var st = seq.scrollTrigger;
-        var last = workCards.lastElementChild;
-        var travel = last.offsetLeft + last.offsetWidth - workCards.clientWidth;
-        var span = (st.end - st.start) * TILES_STEPS / STEPS;
-        return travel > 0 ? span / travel : 1;
-      };
       var scrollNow = function (y, smooth) {
         var max = document.documentElement.scrollHeight - window.innerHeight;
         y = Math.max(0, Math.min(max, y));
         if (window.lenis) window.lenis.scrollTo(y, smooth ? { duration: 0.9 } : { immediate: true, force: true });
         else window.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" });
       };
-      var tx = 0, ty = 0, lastX = 0, lastT = 0, vx = 0, axis = null, k = 1;
+      var tx = 0, ty = 0, lastX = 0, lastT = 0, vx = 0, axis = null;
       workEl.addEventListener("touchstart", function (e) {
         if (e.touches.length !== 1) { axis = "none"; return; }
         tx = lastX = e.touches[0].clientX;
@@ -676,7 +703,6 @@
           if (ax < 8 && ay < 8) return;
           axis = ax > ay ? "x" : "none";
           if (axis !== "x") return;
-          k = scrollPerPx();
           lastX = t.clientX;
         }
         if (e.cancelable) e.preventDefault();
@@ -685,14 +711,14 @@
         vx = 0.8 * (dx / dt) + 0.2 * vx; // px per ms, lightly smoothed
         lastX = t.clientX;
         lastT = e.timeStamp;
-        scrollNow(window.scrollY - dx * k, false);
+        scrollNow(sidewaysTo(window.scrollY, -dx), false);
       }, { passive: false });
       workEl.addEventListener("touchend", function (e) {
         if (axis !== "x") return;
         axis = null;
         if (e.timeStamp - lastT > 80) vx = 0; // finger held still before lifting
-        // Coast: carry the release speed on for ~250ms worth of travel.
-        if (Math.abs(vx) > 0.1) scrollNow(window.scrollY - vx * 250 * k, true);
+        // Coast: carry the release speed on for ~350ms worth of travel.
+        if (Math.abs(vx) > 0.1) scrollNow(sidewaysTo(window.scrollY, -vx * 350), true);
       }, { passive: true });
       workEl.addEventListener("touchcancel", function () { axis = null; }, { passive: true });
     }
