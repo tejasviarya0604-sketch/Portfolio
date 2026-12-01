@@ -155,6 +155,38 @@ a {
   text-decoration: none;
 }
 
+/* Taps fire straight away (no double-tap-zoom wait) and controls don't get
+   their label selected on a long press. */
+a,
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Touch screens: the browser's tap flash is off (see html), and the hover
+   styles only apply to a mouse, so text links dim while pressed instead. */
+@media (hover: none) {
+  .nav-links a:active .nav-label,
+  .work-links a:active,
+  .contact a:active,
+  .sf-top a:active,
+  .sf-links a:active,
+  .cs-nav-links a:active,
+  .wk-link:active {
+    opacity: 0.5;
+  }
+  a.cs-card:active img,
+  .pg-proto-shot:active img {
+    transform: scale(0.98);
+  }
+}
+
 img {
   max-width: 100%;
   display: block;
@@ -169,6 +201,11 @@ html.scroll-locked body {
 /* Keep the scrollbar's space reserved so unlocking doesn't shift the layout. */
 html {
   scrollbar-gutter: stable;
+  /* Feel native on phones: no grey flash over tapped links, no font
+     inflation in landscape. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   /* No rubber-band bounce past the top or the footer (it showed a light strip
      below the dark footer on macOS). */
   overscroll-behavior-y: none;
@@ -264,7 +301,14 @@ html.lenis body {
   justify-content: flex-end;
   flex-wrap: wrap;
   width: 50%;
-  column-gap: max(20px, calc(50% - 290.2px));
+  /* --nav-g is that Figma gap. On screens wider than the Figma frame it would
+     push ABOUT ME and WORK past the 50% line and wrap the row, so the gaps
+     between the first three links stop growing once ABOUT ME reaches the 50%
+     line (ABOUT ME + WORK = 115.4px), and DOWNLOAD RESUME takes the rest as a
+     margin: PROTOTYPED WITH AI stays on the 75% line at any width. */
+  --nav-g: calc(50% - 290.2px);
+  --nav-g-left: max(20px, min(var(--nav-g), (50% - 118px) / 2)); /* 2.6px slack: never wrap on rounding */
+  column-gap: var(--nav-g-left);
   row-gap: 0;
   font-family: "AF Neue Berlin";
   font-weight: 600;
@@ -276,6 +320,10 @@ html.lenis body {
 
 .nav-links a {
   position: relative;
+}
+
+.nav-links a:last-child {
+  margin-left: max(0px, var(--nav-g) - var(--nav-g-left));
 }
 
 /* Current page: underlined caps. */
@@ -290,10 +338,13 @@ html.lenis body {
   transition: opacity 0.2s ease;
 }
 
-.nav-links a:hover .nav-label,
 .nav-links a:focus-visible .nav-label {
   opacity: 0.2;
 }
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:hover .nav-label { opacity: 0.2; }
+}
+
 
 .nav-hover {
   position: absolute;
@@ -307,10 +358,13 @@ html.lenis body {
   transition: opacity 0.2s ease;
 }
 
-.nav-links a:hover .nav-hover,
 .nav-links a:focus-visible .nav-hover {
   opacity: 1;
 }
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:hover .nav-hover { opacity: 1; }
+}
+
 
 .nav-hover img {
   position: absolute;
@@ -989,10 +1043,13 @@ html.js .work {
   transition: opacity 0.2s ease;
 }
 
-.work-links a:hover,
 .work-links a:focus-visible {
   opacity: 0.2;
 }
+@media (hover: hover) and (pointer: fine) {
+  .work-links a:hover { opacity: 0.2; }
+}
+
 
 .work-label {
   position: relative;
@@ -1017,6 +1074,14 @@ html.js .work {
 
 html.js .work-cards {
   overflow: visible;
+}
+
+/* With JS the tiles row is moved by the page's vertical scroll, so on touch
+   screens a sideways swipe over the work page is handled in assets/js/main.js.
+   pan-y keeps vertical swipes with the browser and leaves horizontal ones to
+   that script (the browser never starts its own pan, so it can take over). */
+html.js .work {
+  touch-action: pan-y;
 }
 
 .wk-card {
@@ -1960,9 +2025,10 @@ html.js .work-cards {
   margin-left: 2px;
 }
 
-.contact a:hover {
-  color: var(--red-accent);
+@media (hover: hover) and (pointer: fine) {
+  .contact a:hover { color: var(--red-accent); }
 }
+
 
 /* ---------- Site footer (Figma "Footer_homepage", 709:94216) ---------- */
 
@@ -2027,12 +2093,15 @@ html.js .site-footer {
   transition: opacity 0.2s ease;
 }
 
-.sf-top a:hover,
 .sf-top a:focus-visible,
-.sf-links a:hover,
 .sf-links a:focus-visible {
   opacity: 0.5;
 }
+@media (hover: hover) and (pointer: fine) {
+  .sf-top a:hover,
+  .sf-links a:hover { opacity: 0.5; }
+}
+
 
 .sf-logo img {
   display: block;
@@ -2200,10 +2269,13 @@ html.js .site-footer {
   transition: opacity 0.2s ease;
 }
 
-.cs-nav-links a:hover,
 .cs-nav-links a:focus-visible {
   opacity: 0.5;
 }
+@media (hover: hover) and (pointer: fine) {
+  .cs-nav-links a:hover { opacity: 0.5; }
+}
+
 
 .cs-nav-links a.is-active {
   font-style: italic;
@@ -2511,7 +2583,10 @@ html.js .site-footer {
   height: 21px;
 }
 
-.cs-video-open:hover { opacity: 0.7; }
+@media (hover: hover) and (pointer: fine) {
+  .cs-video-open:hover { opacity: 0.7; }
+}
+
 
 /* Ambient videos have no button and can't be clicked: they just loop on screen.
    Rounded so the clip's own small black corners never show (isolation makes
@@ -2614,8 +2689,11 @@ html.js .site-footer {
 
 /* While playing, the pause icon only shows on hover or keyboard focus. */
 .is-playing .cs-video-icon { opacity: 0; }
-.is-playing .cs-video-toggle:hover .cs-video-icon,
 .is-playing .cs-video-toggle:focus-visible .cs-video-icon { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .is-playing .cs-video-toggle:hover .cs-video-icon { opacity: 1; }
+}
+
 
 /* Center-hover videos (.cs-video--center): a click anywhere on the tile still
    plays/pauses, but while playing the pause icon only shows when the pointer
@@ -2627,9 +2705,12 @@ html.js .site-footer {
   height: 40%;
 }
 
-.cs-video--center.is-playing .cs-video-toggle:hover .cs-video-icon { opacity: 0; }
-.cs-video--center.is-playing .cs-video-hot:hover .cs-video-icon,
 .cs-video--center.is-playing .cs-video-toggle:focus-visible .cs-video-icon { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .cs-video--center.is-playing .cs-video-toggle:hover .cs-video-icon { opacity: 0; }
+  .cs-video--center.is-playing .cs-video-hot:hover .cs-video-icon { opacity: 1; }
+}
+
 
 .cs-placeholder {
   background: var(--cs-tint);
@@ -2956,7 +3037,10 @@ html.js .site-footer {
   transition: opacity 0.2s ease;
 }
 
-.cs-arrow:hover { opacity: 0.85; }
+@media (hover: hover) and (pointer: fine) {
+  .cs-arrow:hover { opacity: 0.85; }
+}
+
 
 .cs-arrow:focus-visible {
   outline: 2px solid var(--cs-ink);
@@ -3052,10 +3136,13 @@ a.cs-card {
   transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-a.cs-card:hover img,
 a.cs-card:focus-visible img {
   transform: scale(1.02);
 }
+@media (hover: hover) and (pointer: fine) {
+  a.cs-card:hover img { transform: scale(1.02); }
+}
+
 
 /* The footer follows the page (no pinned page to rise over), 180px below
    share.html's Next projects cards (dragandrop.html sets its own gap). */
@@ -3575,8 +3662,11 @@ a.cs-card:focus-visible img {
   text-decoration: none;
 }
 
-.dd-proto-link a:hover,
 .dd-proto-link a:focus-visible { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .dd-proto-link a:hover { text-decoration: underline; }
+}
+
 /* 190px of visible space between the Evolving text and the "EVOLVING DRAG AND DROP" label
    (the label is trimmed to its capitals, so the margin is the visible gap). */
 .dd-composer { margin-top: calc(190 * var(--u)); }
@@ -3873,6 +3963,10 @@ a.cs-card:focus-visible img {
   .nav-links {
     width: auto;
     column-gap: clamp(16px, 2vw, 24px);
+  }
+
+  .nav-links a:last-child {
+    margin-left: 0;
   }
 }
 
@@ -4404,15 +4498,21 @@ img.sr-hero {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.pg-proto .cs-card-text a:hover { text-decoration-thickness: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .pg-proto .cs-card-text a:hover { text-decoration-thickness: 2px; }
+}
+
 .pg-proto img { display: block; width: 100%; height: auto; }
 /* Hover: the same motion as the Work page tiles (a.cs-card:hover img) - the
    image grows 2% when the pointer is anywhere on the tile. The image itself
    links to the tile's prototype, like its "Click here". */
 .pg-proto-shot { display: block; }
 .pg-proto img { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
-.pg-proto:hover img,
 .pg-proto:focus-within img { transform: scale(1.02); }
+@media (hover: hover) and (pointer: fine) {
+  .pg-proto:hover img { transform: scale(1.02); }
+}
+
 .pg-proto-shot:focus-visible { outline: 2px solid #326cff; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .pg-proto img { transition: none; }

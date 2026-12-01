@@ -638,6 +638,65 @@
       else window.scrollTo({ top: top, behavior: "smooth" });
     });
 
+    // Touch: the same idea as the sideways wheel above, for phones and tablets.
+    // A mostly-horizontal swipe over the work page scrolls the page so the
+    // tiles row follows the finger 1:1 (swipe left moves it on), then coasts
+    // a little on release. Vertical swipes are left to the browser.
+    // .work has touch-action: pan-y (styles.css), so the browser never starts
+    // its own pan on a sideways swipe and these touchmoves stay cancelable.
+    if (workEl) {
+      // Page scroll per pixel of row movement during steps 13-16.
+      var scrollPerPx = function () {
+        var st = seq.scrollTrigger;
+        var last = workCards.lastElementChild;
+        var travel = last.offsetLeft + last.offsetWidth - workCards.clientWidth;
+        var span = (st.end - st.start) * TILES_STEPS / STEPS;
+        return travel > 0 ? span / travel : 1;
+      };
+      var scrollNow = function (y, smooth) {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        y = Math.max(0, Math.min(max, y));
+        if (window.lenis) window.lenis.scrollTo(y, smooth ? { duration: 0.9 } : { immediate: true, force: true });
+        else window.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" });
+      };
+      var tx = 0, ty = 0, lastX = 0, lastT = 0, vx = 0, axis = null, k = 1;
+      workEl.addEventListener("touchstart", function (e) {
+        if (e.touches.length !== 1) { axis = "none"; return; }
+        tx = lastX = e.touches[0].clientX;
+        ty = e.touches[0].clientY;
+        lastT = e.timeStamp;
+        vx = 0;
+        axis = null;
+      }, { passive: true });
+      workEl.addEventListener("touchmove", function (e) {
+        if (axis === "none" || e.touches.length !== 1) return;
+        var t = e.touches[0];
+        if (!axis) {
+          var ax = Math.abs(t.clientX - tx), ay = Math.abs(t.clientY - ty);
+          if (ax < 8 && ay < 8) return;
+          axis = ax > ay ? "x" : "none";
+          if (axis !== "x") return;
+          k = scrollPerPx();
+          lastX = t.clientX;
+        }
+        if (e.cancelable) e.preventDefault();
+        var dx = t.clientX - lastX;
+        var dt = Math.max(1, e.timeStamp - lastT);
+        vx = 0.8 * (dx / dt) + 0.2 * vx; // px per ms, lightly smoothed
+        lastX = t.clientX;
+        lastT = e.timeStamp;
+        scrollNow(window.scrollY - dx * k, false);
+      }, { passive: false });
+      workEl.addEventListener("touchend", function (e) {
+        if (axis !== "x") return;
+        axis = null;
+        if (e.timeStamp - lastT > 80) vx = 0; // finger held still before lifting
+        // Coast: carry the release speed on for ~250ms worth of travel.
+        if (Math.abs(vx) > 0.1) scrollNow(window.scrollY - vx * 250 * k, true);
+      }, { passive: true });
+      workEl.addEventListener("touchcancel", function () { axis = null; }, { passive: true });
+    }
+
     // Arriving from another page at index.html#work or #about (e.g. the case
     // study's nav): skip the intro and go straight to that point (#about is the
     // first fold, with the name and photo).
